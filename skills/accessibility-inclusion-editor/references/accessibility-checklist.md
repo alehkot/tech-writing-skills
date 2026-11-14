@@ -40,7 +40,7 @@ Use these cases to check the review decision against the supplied context. They 
 
 - **Same meaning:** Two standalone status icons both mean `Upload complete.` and neither duplicates nearby text. Keep the same alternative for both.
 - **Different destinations:** The same arrow image is the only content of two links, one documented as opening installation instructions and the other as opening upgrade instructions. Use `Installation instructions.` and `Upgrade instructions.` rather than one generic arrow description.
-- **Redundant occurrence:** A logo alone links to the documented Acme documentation home page; another occurrence sits inside a link already named `Acme documentation home`. Give the first a destination alternative and the second empty alt text only if the supplied context confirms the link text provides its name. Do not infer redundancy from text outside the link.
+- **Redundant occurrence:** A logo alone links to the documented Example Organization documentation home page; another occurrence sits inside a link already named `Example Organization documentation home`. Give the first a destination alternative and the second empty alt text only if the supplied context confirms the link text provides its name. Do not infer redundancy from text outside the link.
 - **Additional information:** An icon next to link text indicates a documented PDF format that the text does not mention. Preserve that information in the alternative; accompanying text alone does not make an image redundant.
 - **Unknown purpose or name:** If an icon's action or destination is not supplied, flag it for human verification. Do not invent a label or erase an existing alternative merely because the icon repeats elsewhere.
 
