@@ -61,6 +61,8 @@ When actual reader feedback is requested, offer a focused question such as askin
 where the reader lost the connection to the stated task. Do not contact readers
 or share the draft without authorization.
 
+If the draft serves two materially different reader jobs and both matter to the requested review, run this pass separately for those jobs. Use only the draft and the background each reader actually has. For each job, name the likely takeaway, answer, or next action in words and point to the shortest excerpt that supports it or prompts a consequential misreading. Report only differences that affect a real task; do not infer how a person would react. For example, “The backup command has completed” may answer an operator’s completion check but does not tell a release owner whether a restore was verified. If the source only confirms completion, report the missing verification evidence; do not invent a test or mark the backup unusable. Keep the two readings hypothetical and unscored.
+
 ## Calibration cases
 
 These original miniature cases illustrate the contract, not measured model
@@ -144,6 +146,7 @@ case 2 needed one for a different audience.
 
 ## Sources and scope
 
+- The wording-first approach takes inspiration from [Maier et al.’s purchase-intent study](https://arxiv.org/abs/2510.08338v3). This writing-review adaptation and its invented examples were not tested by that study; no rating or human-feedback claim carries over.
 - Gergely Orosz, [Becoming a Better Writer](https://newsletter.pragmaticengineer.com/p/becoming-a-better-writer)
   (2022; made public in 2026), recommends recipient-perspective editing and focused
   feedback. This is practitioner advice, not a controlled evaluation.
