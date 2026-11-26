@@ -11,6 +11,7 @@
 - [Version Ranges](#version-ranges)
 - [Version-Range Review Cases](#version-range-review-cases)
 - [API Endpoint Pattern](#api-endpoint-pattern)
+- [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
 - [Callback Description Review Cases](#callback-description-review-cases)
 - [CLI Command Pattern](#cli-command-pattern)
@@ -139,6 +140,33 @@ Creates a workspace record.
 
 ### Example
 ````
+
+## Field Presence and Null Values
+
+For JSON schemas and update requests, distinguish three facts: whether the
+property must be present, whether its value may be `null`, and what the operation
+does when it receives omission or `null`. A nullable field can be required. A
+JSON Schema `default` annotation describes a default without inserting that value
+during validation; confirm runtime behavior before promising substitution. In a
+field table, use separate columns or state the distinctions explicitly in the
+description. Keep missing behavior `Not specified`.
+
+Read the operation's contract and media type, not just the HTTP method. For
+`application/merge-patch+json`, an omitted member of an object patch leaves the
+corresponding member unchanged, while a member present with `null` removes it.
+Do not generalize this to every JSON `PATCH` endpoint or to response fields.
+
+| Supplied source and context | Expected decision | Rewrite to reject |
+| --- | --- | --- |
+| The response schema lists `nickname` in `required` and allows `string` or `null`. | `nickname` must be present; its value can be a string or `null`. | Omit `nickname` when a user has no nickname. |
+| The create schema does not require `label`, allows a string only and includes `default: "Untitled"`; the server behavior is not described. | Omission is valid; explicit `null` is not. List `Untitled` as the schema annotation, not guaranteed server behavior. | `null` and omission both make the server save `Untitled`. |
+| The source explicitly declares JSON Merge Patch for an object update; compare `{}` with `{"label": null}`. | The first leaves `label` alone; the second removes that member if present. | Both leave `label` unchanged, or both store `null`. |
+| Another endpoint accepts a JSON `PATCH` body, with no contract for `null` or omission. | Flag both behaviors as not specified; do not import Merge Patch semantics. | A `PATCH` with `null` always deletes the field. |
+
+These are manual editorial cases, not API executions or measured model behavior.
+Sources: [JSON Schema: null](https://json-schema.org/understanding-json-schema/reference/null),
+[JSON Schema: annotations](https://json-schema.org/understanding-json-schema/reference/annotations),
+and [RFC 7396, section 2](https://www.rfc-editor.org/rfc/rfc7396.html#section-2).
 
 ## API Doc-Comment Pattern
 
