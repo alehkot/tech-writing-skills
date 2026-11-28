@@ -11,6 +11,7 @@
 - [Version Ranges](#version-ranges)
 - [Version-Range Review Cases](#version-range-review-cases)
 - [API Endpoint Pattern](#api-endpoint-pattern)
+- [Collection Pagination](#collection-pagination)
 - [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
 - [Callback Description Review Cases](#callback-description-review-cases)
@@ -140,6 +141,30 @@ Creates a workspace record.
 
 ### Example
 ````
+
+## Collection Pagination
+
+Document the continuation contract for the specific endpoint. Separate the
+requested page size from the number of items returned. Name the request input,
+the response field or header that advances the list, and the exact terminal
+condition. Show a page with continuation and a terminal page. If the contract
+permits a short or empty nonterminal page, show that too; do not use item count
+as a stop signal. Preserve opaque tokens as returned and keep the required
+filters or sort order across requests. State token expiry, restart behavior, and
+snapshot or ordering guarantees only when the source establishes them.
+
+Use the source's own conventions. [Google AIP-158](https://google.aip.dev/158)
+covers opaque tokens and short or empty nonterminal pages; a client passes
+`next_page_token` as `page_token`. [GitHub REST pagination](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)
+uses a server-provided `Link` URL with `rel="next"`. Do not turn either model
+into the default for unrelated APIs.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| Requested size 2; response is `{"items":[],"next_page_token":"opaque-a"}`. This endpoint ends only when the token is empty. | Continue with `page_token=opaque-a`; an empty result array is not terminal. |
+| Same endpoint; response is `{"items":[],"next_page_token":""}`. | Stop on the empty token. Do not synthesize another one. |
+| The endpoint supplies a next URL in the `Link` header; omission of the next relation is terminal. | Use the supplied URL instead of guessing the page number or applying a body-token rule. |
+| The source gives a page-size default and no end condition. | Document the default; mark the continuation and stop rules as not specified. |
 
 ## Field Presence and Null Values
 
