@@ -11,6 +11,7 @@
 - [Version Ranges](#version-ranges)
 - [Version-Range Review Cases](#version-range-review-cases)
 - [API Endpoint Pattern](#api-endpoint-pattern)
+- [Asynchronous Operation Status](#asynchronous-operation-status)
 - [Collection Pagination](#collection-pagination)
 - [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
@@ -141,6 +142,36 @@ Creates a workspace record.
 
 ### Example
 ````
+
+## Asynchronous Operation Status
+
+Document two results separately: the outcome of the HTTP request and the state
+of the operation it starts or queries. An HTTP `202 Accepted` does not establish
+that processing finished, will succeed, or even that the API offers a specific
+status endpoint. An HTTP `200 OK` from a status endpoint may mean the status
+lookup succeeded while the operation is still running or has failed.
+
+Name the returned operation ID or status URL and the way to check it only when
+the contract supplies them. Separate nonterminal states from terminal outcomes.
+Document where a successful result or a terminal error appears, distinguishing
+a failed status lookup from an operation that failed after acceptance. State
+polling hints and what they apply to when specified; do not turn polling the
+status endpoint into retrying the original request. Do not invent a monitor,
+state list, polling interval, success guarantee, or error schema.
+
+[RFC 9110, section 15.3.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3)
+defines HTTP 202, not a universal monitoring contract. For an example of
+product-specific behavior, [Azure Resource Manager](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/async-operations)
+documents its own status URLs, terminal states, and polling guidance.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| `POST /exports` returns `202 Accepted` and `Location: /operations/op-42`; the source identifies it as the operation's status URL. | The export request was accepted, not completed. Identify the returned location as the status URL for this API. |
+| `GET /operations/op-42` returns `200 OK` with `{"state":"running"}`; the source defines `running` as nonterminal. | The lookup succeeded; the export is still running. |
+| The same lookup returns `200 OK` with `{"state":"failed","error":{"code":"export_failed"}}`; the source defines `failed` as terminal. | The lookup succeeded; the export failed. Report the operation's error from the body, not an HTTP lookup failure. |
+| The source documents only `202 Accepted` for the submission and says nothing about monitoring. | Document acceptance and mark monitoring and terminal results as not specified. Do not assume a `Location` header or a polling interval. |
+
+These cases are editorial checks, not live API calls.
 
 ## Collection Pagination
 

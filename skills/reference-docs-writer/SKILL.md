@@ -4,7 +4,7 @@ description: >-
   Reference documentation for lookup-oriented technical facts: API endpoint references, CLI command references, configuration options, parameters, schemas, data dictionaries, error codes, status codes, syntax rules, system limits, and compatibility tables. Use for separating reference material from tasks and concepts, organizing facts for retrieval, and keeping examples complete and accurate.
   Use when incomplete source facts must be represented as unknowns instead of filled with plausible values.
 metadata:
-  version: "1.3.7"
+  version: "1.3.8"
   risk_tier: low
 ---
 
@@ -29,7 +29,7 @@ Read [references/reference-patterns.md](references/reference-patterns.md) when d
 9. Keep list items and table rows parallel so readers can compare facts quickly. Use consistent units within a column and format numbers with a space before unit abbreviations, such as `16 GB`. Use the byte system the documented technology actually uses: decimal `kB`/`MB`/`GB` for powers of 1000, binary `KiB`/`MiB`/`GiB` for powers of 1024. Repeat the unit on every range endpoint and join endpoints with `to`, not a hyphen. Preserve every version boundary and its inclusivity: use `2.2 or later` only for an inclusive lower bound, and retain strict bounds, upper bounds, exclusions, and source-defined version semantics. Follow the version-range guidance in the reference; style must not change the set of supported versions. Write rates with `per` in prose.
 10. Make syntax complete: document required and optional elements, defaults, valid values, data types, units, constraints, return values, and error behavior. Put literal values, data types, commands, fields, parameters, headers, and error codes in code font.
 11. Add examples that match the documented syntax. Use copyable snippets for API/CLI/config references, preserving executable syntax and literal data while keeping synopsis notation and prompt prefixes out of copied command text; if an example is complex, use numbered annotations below the code instead of inline explanation.
-12. For API endpoints, include error response information when status codes or failure modes appear. For error-code references, define any headers, fields, or retry signals you mention, such as `Retry-After`.
+12. For API endpoints, include error response information when status codes or failure modes appear. For error-code references, define any headers, fields, or retry signals you mention, such as `Retry-After`. For asynchronous operations, distinguish acceptance from completion; see [asynchronous operation status](references/reference-patterns.md#asynchronous-operation-status).
 13. Track unknown facts while drafting. If the source omits a default, valid value, field type, status behavior, limit, or compatibility boundary, mark it as `Not specified` or an open question instead of inventing it.
 14. Add cross-links or "Related topics" only when they help the reader move to a task or concept without cluttering the lookup surface.
 
