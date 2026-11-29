@@ -12,6 +12,7 @@
 - [Version-Range Review Cases](#version-range-review-cases)
 - [API Endpoint Pattern](#api-endpoint-pattern)
 - [Asynchronous Operation Status](#asynchronous-operation-status)
+- [Conditional Writes](#conditional-writes)
 - [Collection Pagination](#collection-pagination)
 - [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
@@ -170,6 +171,37 @@ documents its own status URLs, terminal states, and polling guidance.
 | `GET /operations/op-42` returns `200 OK` with `{"state":"running"}`; the source defines `running` as nonterminal. | The lookup succeeded; the export is still running. |
 | The same lookup returns `200 OK` with `{"state":"failed","error":{"code":"export_failed"}}`; the source defines `failed` as terminal. | The lookup succeeded; the export failed. Report the operation's error from the body, not an HTTP lookup failure. |
 | The source documents only `202 Accepted` for the submission and says nothing about monitoring. | Document acceptance and mark monitoring and terminal results as not specified. Do not assume a `Location` header or a polling interval. |
+
+These cases are editorial checks, not live API calls.
+
+## Conditional Writes
+
+For a write that checks the version the caller read, document the source of the
+opaque validator, the request field or header that carries it, and whether
+it is required. For HTTP `If-Match`, preserve the entity tag as supplied,
+including quotes; strong comparison does not match a weak tag. If the
+endpoint accepts `If-Match: *`, distinguish an existence check from a match
+against the version the caller read.
+
+Keep outcomes separate: a matching condition lets the request proceed, not
+necessarily succeed; `412 Precondition Failed` means a supplied precondition
+did not hold; `428 Precondition Required` means the server requires a
+conditional request. List the codes, body, and recovery steps the endpoint
+actually documents. After a stale write, distinguish retrieving the current
+representation and reconciling the intended edit from replaying the same
+update or merely replacing its validator. Do not infer concurrency protection
+from an `ETag` on a read alone.
+
+[RFC 9110, section 13.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1)
+defines `If-Match`; [RFC 6585, section 3](https://www.rfc-editor.org/rfc/rfc6585.html#section-3)
+defines `428`. Neither establishes support on a particular API endpoint.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| `GET /documents/42` returns `ETag: "revision-a"`. The update requires `If-Match` and returns `412` for a nonmatching tag. | Send `If-Match: "revision-a"`; a stale tag rejects the write. Retrieve the current representation and reconcile the edit before attempting another update. |
+| The same update returns `428` when the required header is missing. | Document the missing-condition case separately from a stale tag. Do not label it `412`. |
+| Another endpoint explicitly accepts `If-Match: *` when a representation exists. | This tests existence, not whether the representation is the version previously read. |
+| A read returns `ETag: W/"revision-a"`; the write contract is unspecified. | This weak tag cannot satisfy a strong `If-Match` comparison. Do not infer that the write accepts `If-Match` or requires a precondition. |
 
 These cases are editorial checks, not live API calls.
 
