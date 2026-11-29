@@ -4,7 +4,7 @@ description: >-
   Reference documentation for lookup-oriented technical facts: API endpoint references, CLI command references, configuration options, parameters, schemas, data dictionaries, error codes, status codes, syntax rules, system limits, and compatibility tables. Use for separating reference material from tasks and concepts, organizing facts for retrieval, and keeping examples complete and accurate.
   Use when incomplete source facts must be represented as unknowns instead of filled with plausible values.
 metadata:
-  version: "1.3.9"
+  version: "1.3.10"
   risk_tier: low
 ---
 
@@ -30,8 +30,9 @@ Read [references/reference-patterns.md](references/reference-patterns.md) when d
 10. Make syntax complete: document required and optional elements, defaults, valid values, data types, units, constraints, return values, and error behavior. Put literal values, data types, commands, fields, parameters, headers, and error codes in code font.
 11. Add examples that match the documented syntax. Use copyable snippets for API/CLI/config references, preserving executable syntax and literal data while keeping synopsis notation and prompt prefixes out of copied command text; if an example is complex, use numbered annotations below the code instead of inline explanation.
 12. For API endpoints, include error response information when status codes or failure modes appear. For error-code references, define any headers, fields, or retry signals you mention, such as `Retry-After`. For asynchronous operations, distinguish acceptance from completion; see [asynchronous operation status](references/reference-patterns.md#asynchronous-operation-status). For changes protected by a version check, document the [conditional write contract](references/reference-patterns.md#conditional-writes).
-13. Track unknown facts while drafting. If the source omits a default, valid value, field type, status behavior, limit, or compatibility boundary, mark it as `Not specified` or an open question instead of inventing it.
-14. Add cross-links or "Related topics" only when they help the reader move to a task or concept without cluttering the lookup surface.
+13. Where the API documents deduplication, distinguish retrying the same write after a lost response from submitting a new write; see [idempotent request retries](references/reference-patterns.md#idempotent-request-retries). A timeout alone proves neither failure nor safe replay.
+14. Track unknown facts while drafting. If the source omits a default, valid value, field type, status behavior, limit, or compatibility boundary, mark it as `Not specified` or an open question instead of inventing it.
+15. Add cross-links or "Related topics" only when they help the reader move to a task or concept without cluttering the lookup surface.
 
 ## Verification Handoff
 

@@ -13,6 +13,7 @@
 - [API Endpoint Pattern](#api-endpoint-pattern)
 - [Asynchronous Operation Status](#asynchronous-operation-status)
 - [Conditional Writes](#conditional-writes)
+- [Idempotent Request Retries](#idempotent-request-retries)
 - [Collection Pagination](#collection-pagination)
 - [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
@@ -202,6 +203,36 @@ defines `428`. Neither establishes support on a particular API endpoint.
 | The same update returns `428` when the required header is missing. | Document the missing-condition case separately from a stale tag. Do not label it `412`. |
 | Another endpoint explicitly accepts `If-Match: *` when a representation exists. | This tests existence, not whether the representation is the version previously read. |
 | A read returns `ETag: W/"revision-a"`; the write contract is unspecified. | This weak tag cannot satisfy a strong `If-Match` comparison. Do not infer that the write accepts `If-Match` or requires a precondition. |
+
+These cases are editorial checks, not live API calls.
+
+## Idempotent Request Retries
+
+A lost response can leave the write's outcome unknown. If an endpoint
+deduplicates requests, name the request field or header, who supplies it,
+what counts as the same request, and the key's scope and retention when
+specified. A retry of the same intended write uses the original key and the
+inputs the contract requires to match. A fresh key can start another write.
+Document what the API returns for a duplicate, a changed request under the
+same key, and an overlapping request when those cases are specified. Do not
+assume the duplicate returns an identical response or that a saved error is
+re-executed. Beyond documented protection, report replay safety as unknown
+and name a status or reconciliation path only if the source supplies one.
+
+[RFC 9110, section 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)
+distinguishes HTTP method semantics from other reasons a retry may be safe.
+[Google AIP-155](https://google.aip.dev/155) illustrates a request field and
+[Stripe's API reference](https://docs.stripe.com/api/idempotent_requests)
+illustrates a header and version-specific replay behavior. No example
+establishes another endpoint's contract. A tracing ID is not a deduplication
+key unless the contract says so.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| `POST /jobs` requires `request_id`. Matching the ID and inputs within its documented window returns the existing job. The original response was lost. | Keep the same ID and matching inputs within that window. The job may already exist. Do not generate a new ID for this retry. |
+| The same contract rejects changed inputs under an existing ID and does not say what happens after retention ends. | Document the mismatch behavior without inventing a status code. Do not promise deduplication after retention ends. |
+| Another API replays the saved status and body, including eligible recorded errors; it documents a separate response when the original is still running. | Preserve the recorded-error and in-progress cases separately. Do not describe every duplicate as a success or fresh execution. |
+| The response supplies a trace ID but the write contract does not document replay. | Describe the trace ID for its documented use. Do not add an idempotency header or recommend automatic replay. |
 
 These cases are editorial checks, not live API calls.
 
