@@ -194,6 +194,38 @@ class ReferenceResourceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "linked directly from SKILL.md"):
                     self.check()
 
+    def test_comment_only_reference_does_not_reach_a_resource(self) -> None:
+        self.guide.write_text("# Guide\n")
+        hidden = "# Skill\n\n<!-- [Guide](references/guide.md) -->\n"
+        self.entry.write_text(hidden)
+        with self.assertRaisesRegex(ValueError, "linked directly from SKILL.md"):
+            self.check()
+        self.entry.write_text(hidden + "[Guide](references/guide.md)\n")
+        self.check()
+
+    def test_comment_headings_do_not_count_as_anchors_or_index_entries(self) -> None:
+        self.write_lines(
+            101,
+            "# Guide\n\n## Contents\n\n- [Steps](#steps)\n\n"
+            "<!--\n## Hidden\n## Steps\n-->\n\n## Steps\n",
+        )
+        self.check()
+        self.entry.write_text("[Hidden](references/guide.md#hidden)\n")
+        with self.assertRaisesRegex(ValueError, "incorrect anchor"):
+            self.check()
+
+    def test_comments_and_fences_do_not_open_inside_each_other(self) -> None:
+        self.assertEqual(
+            resources.markdown_links(
+                "   <!-- [Hidden](hidden.md) --> [Raw HTML](raw.md)\n"
+                "<!--\n```markdown\n[Hidden](hidden.md)\n-->\n"
+                "[Live](live.md)\n"
+                "~~~markdown\n<!--\n~~~\n[Also live](also.md)\n"
+                "<!-- unclosed\n[Hidden until EOF](hidden.md)\n"
+            ),
+            ["live.md", "also.md"],
+        )
+
     def test_nested_reference_folder_is_rejected(self) -> None:
         self.guide.write_text("# Guide\n")
         nested = self.skill / "references" / "deep"
