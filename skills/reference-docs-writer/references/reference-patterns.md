@@ -14,6 +14,7 @@
 - [Asynchronous Operation Status](#asynchronous-operation-status)
 - [Conditional Writes](#conditional-writes)
 - [Idempotent Request Retries](#idempotent-request-retries)
+- [Rate Limits and Retry Timing](#rate-limits-and-retry-timing)
 - [Collection Pagination](#collection-pagination)
 - [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
@@ -233,6 +234,39 @@ key unless the contract says so.
 | The same contract rejects changed inputs under an existing ID and does not say what happens after retention ends. | Document the mismatch behavior without inventing a status code. Do not promise deduplication after retention ends. |
 | Another API replays the saved status and body, including eligible recorded errors; it documents a separate response when the original is still running. | Preserve the recorded-error and in-progress cases separately. Do not describe every duplicate as a success or fresh execution. |
 | The response supplies a trace ID but the write contract does not document replay. | Describe the trace ID for its documented use. Do not add an idempotency header or recommend automatic replay. |
+
+These cases are editorial checks, not live API calls.
+
+## Rate Limits and Retry Timing
+
+Name the affected endpoint or operation, what consumes the limit, and the
+scope and window when documented. Keep a concurrency cap separate from a
+request quota. Identify the documented error code, body signal, or response
+header that distinguishes throttling from other failures. Do not infer a
+shared quota or present every `403` as throttling.
+
+For each timing field, explain its units, what it measures, and the documented
+fallback when it is absent. HTTP `Retry-After` can be a delay in seconds or an
+HTTP date. Count a delay from receipt of the response; a service-specific
+reset field may use a different clock. Keep
+retry timing separate from permission to replay the original request. A wait
+hint does not establish that replaying a write is safe or that the next
+attempt will succeed. Link to the endpoint's retry or reconciliation contract
+where one exists. Do not invent a delay, a retry budget, or a replay guarantee.
+
+[RFC 6585, section 4](https://www.rfc-editor.org/rfc/rfc6585.html#section-4)
+allows but does not require `Retry-After` for HTTP `429`.
+[RFC 9110, section 10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
+defines the field's two forms. The
+[GitHub REST rate-limit reference](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit)
+illustrates service-specific status codes and reset units, not a rule for other APIs.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| A read endpoint returns `429` with `Retry-After: 12` and permits a retry after the wait. | Document a 12-second wait before retrying this read, not a guarantee that the next attempt will succeed. |
+| A report endpoint returns a documented throttle error with an optional HTTP-date `Retry-After`. No fallback is specified. | Explain the date as the earliest retry time. Do not convert it to a fixed duration or invent a fallback. |
+| An API identifies some `403` responses as throttled by an explicit error code and gives reset time as UTC epoch seconds. | Require the documented error signal. Describe the reset as a timestamp, not a delay or the meaning of every `403`. |
+| A non-idempotent write can return `429` with a wait hint; its replay contract is unspecified. | Document the wait hint. Do not recommend automatically replaying the write. |
 
 These cases are editorial checks, not live API calls.
 
