@@ -22,6 +22,7 @@
 - [Callback Description Review Cases](#callback-description-review-cases)
 - [CLI Command Pattern](#cli-command-pattern)
 - [Error Code Pattern](#error-code-pattern)
+- [HTTP Problem Details](#http-problem-details)
 - [Numbered Annotation Pattern](#numbered-annotation-pattern)
 - [Code Sample Rules](#code-sample-rules)
 - [Copyable Example Review Cases](#copyable-example-review-cases)
@@ -414,6 +415,25 @@ Fields and headers: [Define any response fields, headers, or retry signals menti
 
 Related: [API, command, or task.]
 ````
+
+## HTTP Problem Details
+
+When the API documents `application/problem+json`, distinguish the fields
+clients can use in code from the text they can display. Per
+[RFC 9457, section 3.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1),
+the resolved `type` URI identifies the problem type. Use the HTTP response
+status for HTTP handling; the optional body `status` is advisory and can
+preserve the origin status if an intermediary changes it. `title` and
+`detail` are for people, not branching conditions. Explain any documented
+structured extension clients can use instead of extracting values from
+`detail`. Do not invent a problem type, extension, or retry rule.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| The same quota problem has the same `type` URI in English and French; the API defines a numeric `quota_remaining` extension. | Match the documented `type` and read `quota_remaining` when needed. Do not match translated text or assume every problem includes that extension. |
+| An intermediary returns HTTP `502` with a problem body whose advisory `status` is `503`. | Describe `502` as the observed HTTP status and `503` as the reported origin status. Do not infer replay safety from either. |
+
+These cases apply only when the endpoint uses this format; they are not live API calls.
 
 ## Numbered Annotation Pattern
 
