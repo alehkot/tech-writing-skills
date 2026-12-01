@@ -15,6 +15,7 @@
 - [Conditional Writes](#conditional-writes)
 - [Idempotent Request Retries](#idempotent-request-retries)
 - [Rate Limits and Retry Timing](#rate-limits-and-retry-timing)
+  - [When the wait can outlast deduplication](#when-the-wait-can-outlast-deduplication)
 - [Collection Pagination](#collection-pagination)
 - [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
@@ -267,6 +268,25 @@ illustrates service-specific status codes and reset units, not a rule for other 
 | A report endpoint returns a documented throttle error with an optional HTTP-date `Retry-After`. No fallback is specified. | Explain the date as the earliest retry time. Do not convert it to a fixed duration or invent a fallback. |
 | An API identifies some `403` responses as throttled by an explicit error code and gives reset time as UTC epoch seconds. | Require the documented error signal. Describe the reset as a timestamp, not a delay or the meaning of every `403`. |
 | A non-idempotent write can return `429` with a wait hint; its replay contract is unspecified. | Document the wait hint. Do not recommend automatically replaying the write. |
+
+### When the wait can outlast deduplication
+
+If the endpoint documents both a wait and a deduplication window, check
+whether the request can still reach the server inside that window after the
+wait. Use the contract's clock and boundary. If the wait reaches or exceeds
+an exclusive cutoff, do not present replay as protected. Point readers to
+the documented way to check the original write's outcome, if one exists.
+An inconclusive check does not make it safe to submit with a fresh key.
+
+Synthetic example: the response to `POST /jobs` was lost. A retry with the
+same key and body is protected only if it reaches the server before
+12:00:30 UTC. The API provides a job lookup by the original key.
+The client retries and receives a `429` at 12:00:25 UTC.
+
+| Wait hint | Preserve in the reference |
+| --- | --- |
+| `Retry-After: 2` | The earliest retry time is 12:00:27 UTC. Use the same key and body only if the request can still arrive before the cutoff. The wait does not guarantee success. |
+| `Retry-After: 5` or `Retry-After: 10` | The earliest retry times are 12:00:30 and 12:00:35 UTC, respectively. Neither is inside the window. Use the documented lookup. If it is inconclusive, report the original outcome as unknown instead of submitting another write. |
 
 These cases are editorial checks, not live API calls.
 
