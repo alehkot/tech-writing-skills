@@ -12,6 +12,7 @@
 - [Version-Range Review Cases](#version-range-review-cases)
 - [API Endpoint Pattern](#api-endpoint-pattern)
 - [Asynchronous Operation Status](#asynchronous-operation-status)
+- [Batch Request Results](#batch-request-results)
 - [Conditional Writes](#conditional-writes)
 - [Idempotent Request Retries](#idempotent-request-retries)
 - [Rate Limits and Retry Timing](#rate-limits-and-retry-timing)
@@ -177,6 +178,30 @@ documents its own status URLs, terminal states, and polling guidance.
 | The source documents only `202 Accepted` for the submission and says nothing about monitoring. | Document acceptance and mark monitoring and terminal results as not specified. Do not assume a `Location` header or a polling interval. |
 
 These cases are editorial checks, not live API calls.
+
+## Batch Request Results
+
+Separate the outcome of the whole batch request from what happened to each
+item. State whether the contract is atomic (all changes take effect or none do),
+allows partial success, or makes that behavior conditional on an option. If
+partial success is possible, name the response fields for item results and
+errors and the key that matches each result to its input, such as an ID or a
+request index. Do not infer that response order matches input order.
+
+Show a mixed result when the contract supports it. Document retry scope and
+deduplication only when specified; item-level error details alone do not make
+it safe to retry failed items or the whole batch.
+
+| Supplied contract and example | Preserve in the reference |
+| --- | --- |
+| A synthetic endpoint matches by ID and can return responses out of order. Inputs are `first` and `second`; HTTP `200` carries `{"responses":[{"id":"second","status":404},{"id":"first","status":200}]}`. Retry behavior is not specified. | The batch response arrived; `first` succeeded and `second` failed. Match by ID, not position. Replay safety remains unspecified. |
+| A synthetic endpoint is explicitly atomic unless a partial-success option is selected. | Describe atomic behavior as the default, then state the condition for partial success. Do not infer partial success from the word “batch.” |
+
+[Microsoft Graph JSON batching](https://learn.microsoft.com/en-us/graph/json-batching)
+uses per-response IDs and statuses. [Google AIP-233](https://google.aip.dev/233)
+shows different batch-create contracts and uses original request indices to
+report partial failures in operation metadata. These are examples of distinct
+contracts, not defaults for other APIs.
 
 ## Conditional Writes
 
