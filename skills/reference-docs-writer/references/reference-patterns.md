@@ -325,7 +325,9 @@ condition. Show a page with continuation and a terminal page. If the contract
 permits a short or empty nonterminal page, show that too; do not use item count
 as a stop signal. Preserve opaque tokens as returned and keep the required
 filters or sort order across requests. State token expiry, restart behavior, and
-snapshot or ordering guarantees only when the source establishes them.
+snapshot or ordering guarantees only when the source establishes them. If the API returns a
+total, distinguish an exact count from an estimate when the source says which
+it is. Do not use the total as an end signal unless the endpoint specifies that.
 
 Use the source's own conventions. [Google AIP-158](https://google.aip.dev/158)
 covers opaque tokens and short or empty nonterminal pages; a client passes
@@ -337,6 +339,7 @@ into the default for unrelated APIs.
 | --- | --- |
 | Requested size 2; response is `{"items":[],"next_page_token":"opaque-a"}`. This endpoint ends only when the token is empty. | Continue with `page_token=opaque-a`; an empty result array is not terminal. |
 | Same endpoint; response is `{"items":[],"next_page_token":""}`. | Stop on the empty token. Do not synthesize another one. |
+| An endpoint documents `total_size` as an estimate. It is equal to the number of items collected so far, but the response still has a next token. | State that the total is estimated and continue with the returned token. Do not use the total as a stopping rule. |
 | The endpoint supplies a next URL in the `Link` header; omission of the next relation is terminal. | Use the supplied URL instead of guessing the page number or applying a body-token rule. |
 | The source gives a page-size default and no end condition. | Document the default; mark the continuation and stop rules as not specified. |
 
