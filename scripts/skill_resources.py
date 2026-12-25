@@ -33,11 +33,16 @@ def require_bundled_file(
         )
 
 
-def unfenced_lines(text: str) -> list[tuple[int, str]]:
-    """Return numbered Markdown lines outside backtick and tilde fences."""
+def visible_block_lines(text: str) -> list[tuple[int, str]]:
+    """Return numbered lines outside code and top-level HTML comment blocks."""
     result = []
     fence: tuple[str, int] | None = None
+    in_comment = False
     for number, line in enumerate(text.splitlines(), 1):
+        if fence is None and (in_comment or re.match(r"^ {0,3}<!--", line)):
+            # CommonMark includes the whole closing line in the HTML block.
+            in_comment = "-->" not in line
+            continue
         match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
         if match:
             marker, tail = match.groups()
@@ -55,7 +60,7 @@ def markdown_headings(text: str) -> list[tuple[int, int, str, str]]:
     """Return ATX headings with GitHub-style, duplicate-aware fragment IDs."""
     result = []
     used: set[str] = set()
-    for number, line in unfenced_lines(text):
+    for number, line in visible_block_lines(text):
         match = re.match(r"^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$", line)
         if not match:
             continue
@@ -172,7 +177,7 @@ def inline_links(line: str) -> list[tuple[re.Match[str], str, int]]:
 def markdown_links(text: str) -> list[str]:
     """Read inline link destinations outside fenced examples and inline code."""
     result = []
-    for _, line in unfenced_lines(text):
+    for _, line in visible_block_lines(text):
         # Code spans are examples, not resource links.
         line = re.sub(r"(`+)(.*?)\1", lambda m: " " * len(m[0]), line)
         result.extend(target for _, target, _ in inline_links(line))

@@ -55,6 +55,9 @@ and optional quoted or parenthesized titles. The checker uses a deliberately sma
 Markdown parser, not a complete CommonMark renderer: reference-style links,
 multiline links, and complex inline markup are outside its supported syntax.
 Fenced and inline-code examples do not count as resource links.
+[Top-level HTML comment blocks](https://spec.commonmark.org/0.31.2/#html-blocks)
+also do not count as resource links or headings. This check does not parse
+inline HTML comments or all Markdown syntax.
 
 Metadata checks require YAML mappings and frontmatter delimiters on their own lines.
 Explicit duplicate keys, including nested mappings and keys that resolve to the

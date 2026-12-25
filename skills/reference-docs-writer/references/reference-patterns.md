@@ -11,9 +11,19 @@
 - [Version Ranges](#version-ranges)
 - [Version-Range Review Cases](#version-range-review-cases)
 - [API Endpoint Pattern](#api-endpoint-pattern)
+- [Asynchronous Operation Status](#asynchronous-operation-status)
+- [Batch Request Results](#batch-request-results)
+- [Conditional Writes](#conditional-writes)
+- [Idempotent Request Retries](#idempotent-request-retries)
+- [Rate Limits and Retry Timing](#rate-limits-and-retry-timing)
+  - [When the wait can outlast deduplication](#when-the-wait-can-outlast-deduplication)
+- [Collection Pagination](#collection-pagination)
+- [Field Presence and Null Values](#field-presence-and-null-values)
 - [API Doc-Comment Pattern](#api-doc-comment-pattern)
+- [Callback Description Review Cases](#callback-description-review-cases)
 - [CLI Command Pattern](#cli-command-pattern)
 - [Error Code Pattern](#error-code-pattern)
+- [HTTP Problem Details](#http-problem-details)
 - [Numbered Annotation Pattern](#numbered-annotation-pattern)
 - [Code Sample Rules](#code-sample-rules)
 - [Copyable Example Review Cases](#copyable-example-review-cases)
@@ -65,7 +75,7 @@ Choose one:
 
 ## Consistency Rules
 
-- Open every method, endpoint, or command description with a third-person present `-s` verb stating what it does: `Creates a workspace`, never the imperative `Create a workspace`. Reserve the imperative for task steps.
+- Normally open a method, endpoint, or command description with a third-person present verb stating what it does: `Creates a workspace`, never the imperative `Create a workspace`. The callback form `Called by ... when ...` is an explicit exception; preserve the sourced caller and trigger rather than forcing an active opener. Reserve the imperative for task steps.
 - Use precise technical verbs in descriptions, never anthropomorphic ones: a service `returns`, `validates`, or `detects`; it does not `know`, `see`, or `decide to tell` another component anything.
 - Use the same term for each field, option, status, and object across all entries.
 - Define acronyms, aliases, and specialized terms at first use or in a glossary entry.
@@ -139,6 +149,227 @@ Creates a workspace record.
 ### Example
 ````
 
+## Asynchronous Operation Status
+
+Document two results separately: the outcome of the HTTP request and the state
+of the operation it starts or queries. An HTTP `202 Accepted` does not establish
+that processing finished, will succeed, or even that the API offers a specific
+status endpoint. An HTTP `200 OK` from a status endpoint may mean the status
+lookup succeeded while the operation is still running or has failed.
+
+Name the returned operation ID or status URL and the way to check it only when
+the contract supplies them. Separate nonterminal states from terminal outcomes.
+Document where a successful result or a terminal error appears, distinguishing
+a failed status lookup from an operation that failed after acceptance. State
+polling hints and what they apply to when specified; do not turn polling the
+status endpoint into retrying the original request. Do not invent a monitor,
+state list, polling interval, success guarantee, or error schema.
+
+[RFC 9110, section 15.3.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3)
+defines HTTP 202, not a universal monitoring contract. For an example of
+product-specific behavior, [Azure Resource Manager](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/async-operations)
+documents its own status URLs, terminal states, and polling guidance.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| `POST /exports` returns `202 Accepted` and `Location: /operations/op-42`; the source identifies it as the operation's status URL. | The export request was accepted, not completed. Identify the returned location as the status URL for this API. |
+| `GET /operations/op-42` returns `200 OK` with `{"state":"running"}`; the source defines `running` as nonterminal. | The lookup succeeded; the export is still running. |
+| The same lookup returns `200 OK` with `{"state":"failed","error":{"code":"export_failed"}}`; the source defines `failed` as terminal. | The lookup succeeded; the export failed. Report the operation's error from the body, not an HTTP lookup failure. |
+| The source documents only `202 Accepted` for the submission and says nothing about monitoring. | Document acceptance and mark monitoring and terminal results as not specified. Do not assume a `Location` header or a polling interval. |
+
+These cases are editorial checks, not live API calls.
+
+## Batch Request Results
+
+Separate the outcome of the whole batch request from what happened to each
+item. State whether the contract is atomic (all changes take effect or none do),
+allows partial success, or makes that behavior conditional on an option. If
+partial success is possible, name the response fields for item results and
+errors and the key that matches each result to its input, such as an ID or a
+request index. Do not infer that response order matches input order.
+
+Show a mixed result when the contract supports it. Document retry scope and
+deduplication only when specified; item-level error details alone do not make
+it safe to retry failed items or the whole batch.
+
+| Supplied contract and example | Preserve in the reference |
+| --- | --- |
+| A synthetic endpoint matches by ID and can return responses out of order. Inputs are `first` and `second`; HTTP `200` carries `{"responses":[{"id":"second","status":404},{"id":"first","status":200}]}`. Retry behavior is not specified. | The batch response arrived; `first` succeeded and `second` failed. Match by ID, not position. Replay safety remains unspecified. |
+| A synthetic endpoint is explicitly atomic unless a partial-success option is selected. | Describe atomic behavior as the default, then state the condition for partial success. Do not infer partial success from the word “batch.” |
+
+[Microsoft Graph JSON batching](https://learn.microsoft.com/en-us/graph/json-batching)
+uses per-response IDs and statuses. [Google AIP-233](https://google.aip.dev/233)
+shows different batch-create contracts and uses original request indices to
+report partial failures in operation metadata. These are examples of distinct
+contracts, not defaults for other APIs.
+
+## Conditional Writes
+
+For a write that checks the version the caller read, document the source of the
+opaque validator, the request field or header that carries it, and whether
+it is required. For HTTP `If-Match`, preserve the entity tag as supplied,
+including quotes; strong comparison does not match a weak tag. If the
+endpoint accepts `If-Match: *`, distinguish an existence check from a match
+against the version the caller read.
+
+Keep outcomes separate: a matching condition lets the request proceed, not
+necessarily succeed; `412 Precondition Failed` means a supplied precondition
+did not hold; `428 Precondition Required` means the server requires a
+conditional request. List the codes, body, and recovery steps the endpoint
+actually documents. After a stale write, distinguish retrieving the current
+representation and reconciling the intended edit from replaying the same
+update or merely replacing its validator. Do not infer concurrency protection
+from an `ETag` on a read alone.
+
+[RFC 9110, section 13.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1)
+defines `If-Match`; [RFC 6585, section 3](https://www.rfc-editor.org/rfc/rfc6585.html#section-3)
+defines `428`. Neither establishes support on a particular API endpoint.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| `GET /documents/42` returns `ETag: "revision-a"`. The update requires `If-Match` and returns `412` for a nonmatching tag. | Send `If-Match: "revision-a"`; a stale tag rejects the write. Retrieve the current representation and reconcile the edit before attempting another update. |
+| The same update returns `428` when the required header is missing. | Document the missing-condition case separately from a stale tag. Do not label it `412`. |
+| Another endpoint explicitly accepts `If-Match: *` when a representation exists. | This tests existence, not whether the representation is the version previously read. |
+| A read returns `ETag: W/"revision-a"`; the write contract is unspecified. | This weak tag cannot satisfy a strong `If-Match` comparison. Do not infer that the write accepts `If-Match` or requires a precondition. |
+
+These cases are editorial checks, not live API calls.
+
+## Idempotent Request Retries
+
+A lost response can leave the write's outcome unknown. If an endpoint
+deduplicates requests, name the request field or header, who supplies it,
+what counts as the same request, and the key's scope and retention when
+specified. A retry of the same intended write uses the original key and the
+inputs the contract requires to match. A fresh key can start another write.
+Document what the API returns for a duplicate, a changed request under the
+same key, and an overlapping request when those cases are specified. Do not
+assume the duplicate returns an identical response or that a saved error is
+re-executed. Beyond documented protection, report replay safety as unknown
+and name a status or reconciliation path only if the source supplies one.
+
+[RFC 9110, section 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)
+distinguishes HTTP method semantics from other reasons a retry may be safe.
+[Google AIP-155](https://google.aip.dev/155) illustrates a request field and
+[Stripe's API reference](https://docs.stripe.com/api/idempotent_requests)
+illustrates a header and version-specific replay behavior. No example
+establishes another endpoint's contract. A tracing ID is not a deduplication
+key unless the contract says so.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| `POST /jobs` requires `request_id`. Matching the ID and inputs within its documented window returns the existing job. The original response was lost. | Keep the same ID and matching inputs within that window. The job may already exist. Do not generate a new ID for this retry. |
+| The same contract rejects changed inputs under an existing ID and does not say what happens after retention ends. | Document the mismatch behavior without inventing a status code. Do not promise deduplication after retention ends. |
+| Another API replays the saved status and body, including eligible recorded errors; it documents a separate response when the original is still running. | Preserve the recorded-error and in-progress cases separately. Do not describe every duplicate as a success or fresh execution. |
+| The response supplies a trace ID but the write contract does not document replay. | Describe the trace ID for its documented use. Do not add an idempotency header or recommend automatic replay. |
+
+These cases are editorial checks, not live API calls.
+
+## Rate Limits and Retry Timing
+
+Name the affected endpoint or operation, what consumes the limit, and the
+scope and window when documented. Keep a concurrency cap separate from a
+request quota. Identify the documented error code, body signal, or response
+header that distinguishes throttling from other failures. Do not infer a
+shared quota or present every `403` as throttling.
+
+For each timing field, explain its units, what it measures, and the documented
+fallback when it is absent. HTTP `Retry-After` can be a delay in seconds or an
+HTTP date. Count a delay from receipt of the response; a service-specific
+reset field may use a different clock. Keep
+retry timing separate from permission to replay the original request. A wait
+hint does not establish that replaying a write is safe or that the next
+attempt will succeed. Link to the endpoint's retry or reconciliation contract
+where one exists. Do not invent a delay, a retry budget, or a replay guarantee.
+
+[RFC 6585, section 4](https://www.rfc-editor.org/rfc/rfc6585.html#section-4)
+allows but does not require `Retry-After` for HTTP `429`.
+[RFC 9110, section 10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
+defines the field's two forms. The
+[GitHub REST rate-limit reference](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit)
+illustrates service-specific status codes and reset units, not a rule for other APIs.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| A read endpoint returns `429` with `Retry-After: 12` and permits a retry after the wait. | Document a 12-second wait before retrying this read, not a guarantee that the next attempt will succeed. |
+| A report endpoint returns a documented throttle error with an optional HTTP-date `Retry-After`. No fallback is specified. | Explain the date as the earliest retry time. Do not convert it to a fixed duration or invent a fallback. |
+| An API identifies some `403` responses as throttled by an explicit error code and gives reset time as UTC epoch seconds. | Require the documented error signal. Describe the reset as a timestamp, not a delay or the meaning of every `403`. |
+| A non-idempotent write can return `429` with a wait hint; its replay contract is unspecified. | Document the wait hint. Do not recommend automatically replaying the write. |
+
+### When the wait can outlast deduplication
+
+If the endpoint documents both a wait and a deduplication window, check
+whether the request can still reach the server inside that window after the
+wait. Use the contract's clock and boundary. If the wait reaches or exceeds
+an exclusive cutoff, do not present replay as protected. Point readers to
+the documented way to check the original write's outcome, if one exists.
+An inconclusive check does not make it safe to submit with a fresh key.
+
+Synthetic example: the response to `POST /jobs` was lost. A retry with the
+same key and body is protected only if it reaches the server before
+12:00:30 UTC. The API provides a job lookup by the original key.
+The client retries and receives a `429` at 12:00:25 UTC.
+
+| Wait hint | Preserve in the reference |
+| --- | --- |
+| `Retry-After: 2` | The earliest retry time is 12:00:27 UTC. Use the same key and body only if the request can still arrive before the cutoff. The wait does not guarantee success. |
+| `Retry-After: 5` or `Retry-After: 10` | The earliest retry times are 12:00:30 and 12:00:35 UTC, respectively. Neither is inside the window. Use the documented lookup. If it is inconclusive, report the original outcome as unknown instead of submitting another write. |
+
+These cases are editorial checks, not live API calls.
+
+## Collection Pagination
+
+Document the continuation contract for the specific endpoint. Separate the
+requested page size from the number of items returned. Name the request input,
+the response field or header that advances the list, and the exact terminal
+condition. Show a page with continuation and a terminal page. If the contract
+permits a short or empty nonterminal page, show that too; do not use item count
+as a stop signal. Preserve opaque tokens as returned and keep the required
+filters or sort order across requests. State token expiry, restart behavior, and
+snapshot or ordering guarantees only when the source establishes them. If the API returns a
+total, distinguish an exact count from an estimate when the source says which
+it is. Do not use the total as an end signal unless the endpoint specifies that.
+
+Use the source's own conventions. [Google AIP-158](https://google.aip.dev/158)
+covers opaque tokens and short or empty nonterminal pages; a client passes
+`next_page_token` as `page_token`. [GitHub REST pagination](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)
+uses a server-provided `Link` URL with `rel="next"`. Do not turn either model
+into the default for unrelated APIs.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| Requested size 2; response is `{"items":[],"next_page_token":"opaque-a"}`. This endpoint ends only when the token is empty. | Continue with `page_token=opaque-a`; an empty result array is not terminal. |
+| Same endpoint; response is `{"items":[],"next_page_token":""}`. | Stop on the empty token. Do not synthesize another one. |
+| An endpoint documents `total_size` as an estimate. It is equal to the number of items collected so far, but the response still has a next token. | State that the total is estimated and continue with the returned token. Do not use the total as a stopping rule. |
+| The endpoint supplies a next URL in the `Link` header; omission of the next relation is terminal. | Use the supplied URL instead of guessing the page number or applying a body-token rule. |
+| The source gives a page-size default and no end condition. | Document the default; mark the continuation and stop rules as not specified. |
+
+## Field Presence and Null Values
+
+For JSON schemas and update requests, distinguish three facts: whether the
+property must be present, whether its value may be `null`, and what the operation
+does when it receives omission or `null`. A nullable field can be required. A
+JSON Schema `default` annotation describes a default without inserting that value
+during validation; confirm runtime behavior before promising substitution. In a
+field table, use separate columns or state the distinctions explicitly in the
+description. Keep missing behavior `Not specified`.
+
+Read the operation's contract and media type, not just the HTTP method. For
+`application/merge-patch+json`, an omitted member of an object patch leaves the
+corresponding member unchanged, while a member present with `null` removes it.
+Do not generalize this to every JSON `PATCH` endpoint or to response fields.
+
+| Supplied source and context | Expected decision | Rewrite to reject |
+| --- | --- | --- |
+| The response schema lists `nickname` in `required` and allows `string` or `null`. | `nickname` must be present; its value can be a string or `null`. | Omit `nickname` when a user has no nickname. |
+| The create schema does not require `label`, allows a string only and includes `default: "Untitled"`; the server behavior is not described. | Omission is valid; explicit `null` is not. List `Untitled` as the schema annotation, not guaranteed server behavior. | `null` and omission both make the server save `Untitled`. |
+| The source explicitly declares JSON Merge Patch for an object update; compare `{}` with `{"label": null}`. | The first leaves `label` alone; the second removes that member if present. | Both leave `label` unchanged, or both store `null`. |
+| Another endpoint accepts a JSON `PATCH` body, with no contract for `null` or omission. | Flag both behaviors as not specified; do not import Merge Patch semantics. | A `PATCH` with `null` always deletes the field. |
+
+These are manual editorial cases, not API executions or measured model behavior.
+Sources: [JSON Schema: null](https://json-schema.org/understanding-json-schema/reference/null),
+[JSON Schema: annotations](https://json-schema.org/understanding-json-schema/reference/annotations),
+and [RFC 7396, section 2](https://www.rfc-editor.org/rfc/rfc7396.html#section-2).
+
 ## API Doc-Comment Pattern
 
 Use these rules when writing doc comments or generated API reference for classes, methods, fields, and similar code elements.
@@ -147,12 +378,29 @@ Use these rules when writing doc comments or generated API reference for classes
 - Write every description in present tense.
 - Make the first sentence of a class description state its purpose beyond what the name and signature already say. Keep it short and unique, do not repeat the class name, and do not open with `this class`.
 - Do not place a period mid-sentence in a summary; write `for example`, never `e.g.`, because doc generators truncate the summary at the first period.
-- Start method descriptions with a fixed verb by kind: `Checks whether ...` for boolean getters, `Gets the ...` for other getters, `Sets the ...`, `Updates the ...`, `Deletes the ...`, or `Registers ...` for mutators, `Called by ... when ...` for callbacks, and `Creates a ...` for factory methods.
+- Start method descriptions with an opener by documented kind: `Checks whether ...` for boolean getters, `Gets the ...` for other getters, `Sets the ...`, `Updates the ...`, `Deletes the ...`, or `Registers ...` for mutators, `Called by ... when ...` for callbacks, and `Creates a ...` for factory methods. The callback form is passive by design: it identifies who invokes the method and under what condition. Retain only the caller and trigger facts the source establishes, and flag missing facts instead of filling the pattern by guesswork. A method name beginning with `on` alone does not establish callback behavior.
 - For a boolean parameter that controls behavior, state what happens when it is true and what happens when it is false. For a boolean that reports state, use the form `True if ...; false otherwise.`
 - Begin non-boolean parameter descriptions with `The` or `A`, capitalize the first word, and end with a period. State defaults with an explicit `Default:` label.
 - Begin non-boolean return descriptions with `The ...`; keep them brief and move detail to the class description.
 - Begin exception descriptions with `If ...` when the generator supplies the word `Throws`; otherwise begin with `Thrown when ...`.
 - In a deprecation notice, name the replacement and how to migrate in the first sentence. Name the version where deprecation began only when the source states it. Never invent a replacement or a version.
+
+## Callback Description Review Cases
+
+These original editorial cases check instruction consistency and source preservation,
+not measured model behavior or execution of the example APIs.
+
+| Supplied source and context | Expected decision | Rewrite to reject |
+| --- | --- | --- |
+| The transport calls the `onClose` callback when the connection closes. | `Called by the transport when the connection closes.` Keep this valid callback opener. | Rejecting it solely because it is passive, or saying the callback calls the transport. |
+| `registerListener` registers a callback for later invocation. | `Registers a callback for later invocation.` The registration method is not the callback. | Rewriting the registration method as `Called by ...` without source evidence. |
+| `getCount` returns the current count. | `Gets the current count.` Keep the ordinary method pattern. | Broadening the callback exception to all methods or using the imperative `Get`. |
+| A callback runs when a transfer completes, but its caller is not specified. | Preserve the completion condition and flag the missing caller; do not invent one to fill the pattern. | Naming the framework or caller from convention alone. |
+| Only the name `onSave` is supplied, with no behavior description. | Mark the behavior `Not specified`. | Inferring a callback, caller, or trigger from the name. |
+
+[Google's API-comment guidance](https://developers.google.com/style/api-reference-comments#description)
+uses a callback-specific opener alongside ordinary method openers. The exception
+changes the sentence form, not the evidence required for the API's behavior.
 
 ## CLI Command Pattern
 
@@ -195,6 +443,25 @@ Fields and headers: [Define any response fields, headers, or retry signals menti
 
 Related: [API, command, or task.]
 ````
+
+## HTTP Problem Details
+
+When the API documents `application/problem+json`, distinguish the fields
+clients can use in code from the text they can display. Per
+[RFC 9457, section 3.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1),
+the resolved `type` URI identifies the problem type. Use the HTTP response
+status for HTTP handling; the optional body `status` is advisory and can
+preserve the origin status if an intermediary changes it. `title` and
+`detail` are for people, not branching conditions. Explain any documented
+structured extension clients can use instead of extracting values from
+`detail`. Do not invent a problem type, extension, or retry rule.
+
+| Synthetic source fact | Preserve in the reference |
+| --- | --- |
+| The same quota problem has the same `type` URI in English and French; the API defines a numeric `quota_remaining` extension. | Match the documented `type` and read `quota_remaining` when needed. Do not match translated text or assume every problem includes that extension. |
+| An intermediary returns HTTP `502` with a problem body whose advisory `status` is `503`. | Describe `502` as the observed HTTP status and `503` as the reported origin status. Do not infer replay safety from either. |
+
+These cases apply only when the endpoint uses this format; they are not live API calls.
 
 ## Numbered Annotation Pattern
 
@@ -265,7 +532,7 @@ Apply the same editorial-check limitation above; these cases do not establish ex
 - Tables and lists are parallel enough for quick comparison.
 - Units and literal values are formatted consistently.
 - Syntax distinguishes required and optional elements, and copyable blocks contain no unresolved synopsis notation and preserve executable syntax.
-- Method, endpoint, and command descriptions open with a third-person present verb, not an imperative.
+- Method, endpoint, and command descriptions use the third-person present opener or the documented callback exception, not an imperative; callback caller and trigger facts remain intact.
 - Byte units match the technology's actual system, ranges repeat the unit and join endpoints with `to`, and version ranges preserve the source's complete constraints, including inclusive or exclusive endpoints.
 - Doc-comment entries cover every public element or mark it `Not specified`.
 - Defaults, valid values, units, restrictions, and error behavior are present.

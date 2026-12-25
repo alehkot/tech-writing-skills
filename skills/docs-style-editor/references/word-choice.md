@@ -129,7 +129,7 @@ distinguishes unnecessary modifiers from those important to meaning.
 [Google's word list](https://developers.google.com/style/word-list#just) makes
 removing `just` meaning-dependent; its [tone guidance](https://developers.google.com/style/tone)
 discourages unhelpful ease claims in procedures. Apply those preferences within the
-source-preservation boundary, rather than as a word blacklist.
+source-preservation boundary, rather than as a word blocklist.
 
 ### Ease-Word Review Cases
 
@@ -171,7 +171,7 @@ For product-capability descriptions, describe what the product does now rather t
 - Exempt time-stamped genres — release notes, blog posts, announcements — and procedural state changes such as `The instance stops responding shortly after you send the shutdown signal.`
 - Never invent a version or a date to replace a time-anchored word. Delete only redundant wording; otherwise flag the missing reference point. Do not replace a required moving selector such as `latest successful backup` with a guessed fixed version or date.
 
-[Google's timeless-documentation guidance](https://developers.google.com/style/timeless-documentation) scopes the preference to capability descriptions and allows meaningful procedural state changes. Preserve that boundary rather than applying a word blacklist.
+[Google's timeless-documentation guidance](https://developers.google.com/style/timeless-documentation) scopes the preference to capability descriptions and allows meaningful procedural state changes. Preserve that boundary rather than applying a word blocklist.
 
 ### Resource-State Review Cases
 
