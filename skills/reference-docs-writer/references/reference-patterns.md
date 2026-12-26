@@ -337,7 +337,7 @@ into the default for unrelated APIs.
 
 | Synthetic source fact | Preserve in the reference |
 | --- | --- |
-| Requested size 2; response is `{"items":[],"next_page_token":"opaque-a"}`. This endpoint ends only when the token is empty. | Continue with `page_token=opaque-a`; an empty result array is not terminal. |
+| A request for 2 items returns `{"items":[],"next_page_token":"opaque-a"}`. The endpoint accepts the returned token in the next request's `page_token` field. Only an empty `next_page_token` ends the list. | Continue with `page_token=opaque-a` even though `items` is empty. |
 | Same endpoint; response is `{"items":[],"next_page_token":""}`. | Stop on the empty token. Do not synthesize another one. |
 | An endpoint documents `total_size` as an estimate. It is equal to the number of items collected so far, but the response still has a next token. | State that the total is estimated and continue with the returned token. Do not use the total as a stopping rule. |
 | The endpoint supplies a next URL in the `Link` header; omission of the next relation is terminal. | Use the supplied URL instead of guessing the page number or applying a body-token rule. |
